@@ -83,9 +83,11 @@ def sample(prompt="<hi>भारत"):
 os.makedirs(OUT, exist_ok=True)
 state_path, step = f"{OUT}/state.pt", 0
 if os.path.exists(state_path):
-    s = torch.load(state_path, map_location=dev)
+    # load on CPU and free it: a GPU copy of the checkpoint would sit in VRAM all run and push 6 GB cards into slow shared memory
+    s = torch.load(state_path, map_location="cpu")
     model.load_state_dict(s["model"]); opt.load_state_dict(s["opt"]); step = s["step"]
-    print("resumed at step", step)
+    del s; torch.cuda.empty_cache()
+    print(f"resumed at step {step} | first log line after {20 * GRAD_ACC * MICRO_BS * CTX:,} tokens", flush=True)
 
 def save():
     # write to temp then atomic rename: a kill mid-save never corrupts the last good checkpoint

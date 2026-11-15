@@ -95,9 +95,10 @@ def answer(q):
 os.makedirs(OUT, exist_ok=True)
 state_path, step = f"{OUT}/state.pt", 0
 if os.path.exists(state_path):
-    s = torch.load(state_path, map_location=dev)
+    s = torch.load(state_path, map_location="cpu")  # CPU + del: keep the checkpoint copy out of VRAM
     model.load_state_dict(s["model"]); opt.load_state_dict(s["opt"]); step = s["step"]
-    print("resumed at step", step)
+    del s; torch.cuda.empty_cache()
+    print("resumed at step", step, flush=True)
 
 
 def save():
