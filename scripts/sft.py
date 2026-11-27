@@ -1,9 +1,12 @@
 """Supervised fine-tuning (instruction tuning) of a base checkpoint -> Angad.
 Loss only on answer tokens. Format: <hi>प्रश्न: {q}\nउत्तर: {a}</s>
 env: BASE=ckpt_small OUT=ckpt_angad EPOCHS=2 LR=1e-4 MICRO_BS=8 GRAD_ACC=4 EVAL_EVERY=300
+     MIX=0.15 MIX_DATA=data_main  replace that fraction of micro-batches with plain pretraining windows
+     (full LM loss) to reduce the alignment tax.  CKPT=1  gradient checkpointing for bigger bases.
 usage: uv run python scripts/sft.py
 """
 import json, math, os, random, time
+import numpy as np
 import torch
 import sentencepiece as spm
 from transformers import LlamaForCausalLM
@@ -21,7 +24,17 @@ dev = "cuda"
 
 sp = spm.SentencePieceProcessor(model_file="tokenizer/spm.model")
 model = LlamaForCausalLM.from_pretrained(f"{BASE}/hf").to(dev)
+if os.environ.get("CKPT") == "1":
+    model.gradient_checkpointing_enable(); model.config.use_cache = False
 CTX = model.config.max_position_embeddings
+MIX = float(os.environ.get("MIX", 0))
+pre = np.memmap(f"{os.environ.get('MIX_DATA', 'data_main')}/train.bin", dtype=np.uint16, mode="r") if MIX else None
+
+
+def pretrain_batch(bs, T=512):  # random packed windows; every token is a target
+    ix = np.random.randint(0, len(pre) - T, bs)
+    x = torch.from_numpy(np.stack([pre[i:i + T].astype(np.int64) for i in ix])).to(dev)
+    return x, x, torch.ones_like(x)
 
 
 def encode(path):
@@ -108,7 +121,7 @@ def save():
     print(f"saved {OUT}/ at step {step}", flush=True)
 
 
-print(f"base {BASE} | train {len(train)} | steps {MAX_STEPS} ({EPOCHS} epochs, {MICRO_BS * GRAD_ACC}/step)")
+print(f"base {BASE} | train {len(train)} | steps {MAX_STEPS} ({EPOCHS} epochs, {MICRO_BS * GRAD_ACC}/step) | mix {MIX}")
 print(f"== start val loss {evaluate():.3f}", flush=True)
 model.train(); t0 = time.time(); tok = 0
 random.seed(step)
@@ -118,10 +131,13 @@ try:
         for g in opt.param_groups:
             g["lr"] = lr_at(step)
         for _ in range(GRAD_ACC):
-            try:
-                ids, lab, att = next(stream)
-            except StopIteration:
-                stream = batches(train, MICRO_BS, True); ids, lab, att = next(stream)
+            if MIX and random.random() < MIX:
+                ids, lab, att = pretrain_batch(MICRO_BS)
+            else:
+                try:
+                    ids, lab, att = next(stream)
+                except StopIteration:
+                    stream = batches(train, MICRO_BS, True); ids, lab, att = next(stream)
             with torch.autocast("cuda", dtype=torch.bfloat16):
                 loss = model(input_ids=ids, attention_mask=att, labels=lab).loss / GRAD_ACC
             loss.backward(); tok += int(att.sum())

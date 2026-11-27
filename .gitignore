@@ -6,3 +6,8 @@ ckpt*/
 tokenizer/
 __pycache__/
 data_*/
+
+# Microsoft font copied locally only to build the paper
+docs/paper/fonts/
+.env
+*.log

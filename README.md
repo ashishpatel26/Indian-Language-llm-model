@@ -33,13 +33,13 @@ Every model in this repo was trained **from random initialisation**, not fine-tu
 | <img src="https://img.shields.io/badge/जटायु-grey" /> | [**Jatayu-hi-11M**](https://huggingface.co/ashishpatel26/jatayu-hi-11m) | 11.4M | Smoke-test baseline. Grammatical Hindi, invented facts. | ✅ released |
 | <img src="https://img.shields.io/badge/हनुमान-d9661f" /> | [**Hanuman-hi-42M**](https://huggingface.co/ashishpatel26/hanuman-hi-42m) | 42.1M | Hindi **base model**: fluent, encyclopaedic text continuation. | ✅ released |
 | <img src="https://img.shields.io/badge/अंगद-2f3a7a" /> | [**Angad-hi-42M**](https://huggingface.co/ashishpatel26/angad-hi-42m) | 42.1M | Hanuman **instruction-tuned**; answers Hindi questions. | ✅ released |
-| <img src="https://img.shields.io/badge/जाम्बवान-lightgrey" /> | Jambavan | ~110M | Bigger base model on 1–2B Sangraha tokens, for better facts. | ⏳ planned |
+| <img src="https://img.shields.io/badge/जाम्बवान-6b4f2a" /> | [**Jambavan-hi-100M**](https://huggingface.co/ashishpatel26/jambavan-hi-100m) | 100.1M | Bigger **base model** (GQA, 1k context) on ~1B Wikipedia + Sangraha tokens. | ✅ released |
 | <img src="https://img.shields.io/badge/सेतु-lightgrey" /> | Setu | — | One multilingual model across Indian languages. | ⏳ planned |
 
 🌐 **Website:** https://ashishpatel26.github.io/ramayana-llm/ · 🤗 **Collection:** [Ramayana Series](https://huggingface.co/collections/ashishpatel26/ramayana-series-indic-llms-from-scratch-6af7e87d0a621b28fed81feb)
 
 > [!IMPORTANT]
-> **Set expectations.** Models with 11M–42M parameters learn **fluent, grammatical Hindi** and, after SFT, the **shape of an answer**. They do **not** know facts reliably: Angad will tell you the capital of India is Chennai, confidently. For a useful assistant, QLoRA fine-tune a 1–3B open model instead ([details](PLAN.md#6-realistic-expectations)).
+> **Set expectations.** Models with 11M–100M parameters learn **fluent, grammatical Hindi** and, after SFT, the **shape of an answer**. They do **not** know facts reliably: Angad will tell you the capital of India is Chennai, confidently. For a useful assistant, QLoRA fine-tune a 1–3B open model instead ([details](PLAN.md#6-realistic-expectations)).
 
 ---
 
@@ -47,12 +47,15 @@ Every model in this repo was trained **from random initialisation**, not fine-tu
 
 All numbers were measured on held-out data the models never trained on.
 
-**Pretraining** (Hindi Wikipedia validation, 100 batches):
+**Pretraining** (same 120 random 256-token windows for every model, float32):
 
-| Model | Params | Tokens seen | Val loss | Perplexity |
+| Model | Params | Tokens seen | Wikipedia val ppl | Wiki + Sangraha val ppl |
 |:--|:--:|:--:|:--:|:--:|
-| Jatayu-hi-11M | 11.4M | 33M | 4.68 | 107.5 |
-| **Hanuman-hi-42M** | 42.1M | 229M | **3.84** | **46.4** |
+| Jatayu-hi-11M | 11.4M | 33M | 107.7 | 185.3 |
+| Hanuman-hi-42M | 42.1M | 229M | 47.1 | 87.8 |
+| **Jambavan-hi-100M** | 100.1M | 996M | **44.2** | **30.8** |
+
+<sub>Jambavan wins on both sets, even on Wikipedia, the only domain Hanuman saw. At full 1,024-token context its mixed-set perplexity is 29.0.</sub>
 
 **Instruction tuning** (380 held-out Hindi Q&A pairs, loss on answer tokens only):
 
@@ -122,7 +125,7 @@ The whole pipeline is tuned for **6 GB VRAM**: bf16, gradient checkpointing, opt
 <td width="50%" valign="top">
 
 ### 🔤 Indic-first tokenizer
-A **SentencePiece Unigram** tokenizer with byte fallback, at **~1.1 tokens per Hindi word**. It avoids the 3-bytes-per-character overhead that byte-level BPE has on Devanagari.
+A **SentencePiece Unigram** tokenizer with byte fallback, at **1.33 tokens per Hindi word** (4.16 characters per token). It avoids the 3-bytes-per-character overhead that byte-level BPE has on Devanagari.
 
 </td>
 <td width="50%" valign="top">
@@ -206,7 +209,7 @@ uv run python scripts/train_tokenizer.py clean/hi.txt 32000
 ```
 
 > [!TIP]
-> The script prints **fertility** (tokens per word). Ours is **~1.1** on Hindi Wikipedia; healthy is about 1.1–1.8. Above 3 means vocab or coverage is too small.
+> The script prints **fertility** (tokens per word). Ours is **1.33** on Hindi Wikipedia; healthy is about 1.1–1.8. Above 3 means vocab or coverage is too small.
 
 ### 4️⃣ Tokenize & pack
 
@@ -314,9 +317,9 @@ A healthy RTX 3060 Laptop reaches **more than 10–15k tokens/s** on the `small`
 | heads / kv-heads | 4 / 4 | 8 / 8 | 12 / 4 (GQA) |
 | FFN (SwiGLU) | 704 | 1408 | 2048 |
 | context | 256 | 512 | 1024 |
-| **params** | **11.4M** | **42.1M** | **~110M** |
+| **params** | **11.4M** | **42.1M** | **100.1M** |
 | tokens/step | 16k | 65k | 131k |
-| trained | 2,000 steps · ~1.2 h | 3,500 steps + SFT | planned |
+| trained | 2,000 steps · ~1.2 h | 3,500 steps + SFT | 7,600 steps (996M tokens) |
 
 </div>
 
@@ -375,13 +378,13 @@ Indian-Language-llm-model/
 ## 🗺️ Roadmap
 
 - [x] Hindi Wikipedia downloaded and cleaned (948k lines)
-- [x] 32k SentencePiece tokenizer trained (~1.1 tokens/word)
+- [x] 32k SentencePiece tokenizer trained (1.33 tokens/word)
 - [x] ~56M Hindi tokens packed
 - [x] 🐣 **Jatayu-hi-11M**: smoke-test run, released
 - [x] 🐥 **Hanuman-hi-42M**: base model, released
 - [x] 💬 **Angad-hi-42M**: Hindi instruction tuning, released
 - [x] Project website + Hugging Face collection
-- [ ] 🦅 **Jambavan** (~110M) on AI4Bharat Sangraha (1–2B tokens)
+- [x] 🦅 **Jambavan-hi-100M**: base model on Wikipedia + Sangraha (1.47B tokens), released
 - [ ] Angad v2: SFT on Jambavan with native (non-translated) Hindi instructions
 - [ ] Benchmarks: IndicGLUE / IndicXNLI / IndicQA
 - [ ] 🌉 **Setu**: multilingual (Devanagari family → Dravidian → Eastern)
@@ -394,7 +397,7 @@ Indian-Language-llm-model/
 |:--|:--|:--|:--|
 | [Wikipedia](https://huggingface.co/datasets/wikimedia/wikipedia) `20231101.hi` | pretraining (all released models) | all | Small, high quality, CC BY-SA |
 | [mashriram/AI4Bharat-Indic-Languages-and-Cultures](https://huggingface.co/datasets/mashriram/AI4Bharat-Indic-Languages-and-Cultures) | SFT (Angad) | Indic | Machine-translated instructions; no stated licence |
-| [AI4Bharat Sangraha](https://huggingface.co/datasets/ai4bharat/sangraha) | planned (Jambavan) | 22 Indic | Verified web, PDF and synthetic text |
+| [AI4Bharat Sangraha](https://huggingface.co/datasets/ai4bharat/sangraha) | pretraining (Jambavan, 16 files) | 22 Indic | Verified web, PDF and synthetic text |
 | [IndicCorp v2](https://github.com/AI4Bharat/IndicBERT) | planned | 22 Indic + en | Large, clean news corpus |
 
 > [!CAUTION]
