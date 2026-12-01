@@ -11,7 +11,7 @@
 [![Transformers](https://img.shields.io/badge/🤗_Transformers-5.x-FFD21E?style=for-the-badge)](https://huggingface.co/docs/transformers)
 [![uv](https://img.shields.io/badge/uv-managed-DE5FE9?style=for-the-badge)](https://docs.astral.sh/uv/)
 
-[![Models](https://img.shields.io/badge/🤗_models-3_released-FFD21E?style=flat-square)](https://huggingface.co/collections/ashishpatel26/ramayana-series-indic-llms-from-scratch-6af7e87d0a621b28fed81feb)
+[![Models](https://img.shields.io/badge/🤗_models-5_released-FFD21E?style=flat-square)](https://huggingface.co/collections/ashishpatel26/ramayana-series-indic-llms-from-scratch-6af7e87d0a621b28fed81feb)
 [![Website](https://img.shields.io/badge/website-ramayana--llm-d9661f?style=flat-square)](https://ashishpatel26.github.io/ramayana-llm/)
 [![GPU](https://img.shields.io/badge/GPU-RTX_3060_6_GB-76B900?style=flat-square&logo=nvidia&logoColor=white)](#-model-configs)
 [![Tokenizer](https://img.shields.io/badge/tokenizer-SentencePiece_Unigram_32k-orange?style=flat-square)](#-design-choices)
@@ -34,6 +34,7 @@ Every model in this repo was trained **from random initialisation**, not fine-tu
 | <img src="https://img.shields.io/badge/हनुमान-d9661f" /> | [**Hanuman-hi-42M**](https://huggingface.co/ashishpatel26/hanuman-hi-42m) | 42.1M | Hindi **base model**: fluent, encyclopaedic text continuation. | ✅ released |
 | <img src="https://img.shields.io/badge/अंगद-2f3a7a" /> | [**Angad-hi-42M**](https://huggingface.co/ashishpatel26/angad-hi-42m) | 42.1M | Hanuman **instruction-tuned**; answers Hindi questions. | ✅ released |
 | <img src="https://img.shields.io/badge/जाम्बवान-6b4f2a" /> | [**Jambavan-hi-100M**](https://huggingface.co/ashishpatel26/jambavan-hi-100m) | 100.1M | Bigger **base model** (GQA, 1k context) on ~1B Wikipedia + Sangraha tokens. | ✅ released |
+| <img src="https://img.shields.io/badge/अंगद_२-2f3a7a" /> | [**Angad-hi-100M**](https://huggingface.co/ashishpatel26/angad-hi-100m) | 100.1M | Jambavan **instruction-tuned** with 15% pretraining mix; gets the capital right. | ✅ released |
 | <img src="https://img.shields.io/badge/सेतु-lightgrey" /> | Setu | — | One multilingual model across Indian languages. | ⏳ planned |
 
 🌐 **Website:** https://ashishpatel26.github.io/ramayana-llm/ · 🤗 **Collection:** [Ramayana Series](https://huggingface.co/collections/ashishpatel26/ramayana-series-indic-llms-from-scratch-6af7e87d0a621b28fed81feb)
@@ -61,8 +62,14 @@ All numbers were measured on held-out data the models never trained on.
 
 | Model | Answer loss | Answer perplexity |
 |:--|:--:|:--:|
-| Hanuman-hi-42M (base, same prompt) | 4.07 | 58.4 |
-| **Angad-hi-42M** (SFT) | **2.83** | **16.9** |
+| Hanuman-hi-42M (base, same prompt) | 4.06 | 57.7 |
+| Angad-hi-42M (SFT) | 2.64 | 13.9 |
+| Jambavan-hi-100M (base, same prompt) | 3.34 | 28.3 |
+| **Angad-hi-100M** (SFT + 15% pretraining mix) | **2.36** | **10.6** |
+
+*All four rows re-measured with one script (answers cut to 512 tokens), so they differ slightly from the 42M model card.*
+
+**Alignment tax** (perplexity on plain text, before → after SFT): Angad-42M Wikipedia 47.1 → 104.7, Wikipedia + web 87.8 → 181.9. Angad-100M, with 15% pretraining batches mixed into SFT: 44.2 → 62.1 and 30.8 → 38.9. The mix shrinks the tax but does not remove it.
 
 **What Angad says** (unedited):
 
